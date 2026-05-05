@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="lt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RSA šifravimo ir dešifravimo sistema</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background: #f4f6f8;
+        color: #1f2937;
+      }
+      .container {
+        max-width: 1100px;
+        margin: 24px auto;
+        padding: 16px;
+      }
+      h1,
+      h2,
+      h3 {
+        margin-top: 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .card {
+        background: white;
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      }
+      label {
+        display: block;
+        font-weight: bold;
+        margin: 10px 0 6px;
+      }
+      input,
+      textarea,
+      select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      textarea {
+        min-height: 120px;
+        resize: vertical;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        padding: 10px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      button.secondary {
+        background: #475569;
+      }
+      button.success {
+        background: #059669;
+      }
+      button.warning {
+        background: #d97706;
+      }
+      button.danger {
+        background: #dc2626;
+      }
+      button:hover {
+        opacity: 0.92;
+      }
+      .output {
+        background: #f8fafc;
+        border: 1px dashed #94a3b8;
+        border-radius: 8px;
+        padding: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        min-height: 52px;
+      }
+      .small {
+        font-size: 13px;
+        color: #475569;
+      }
+      .ok {
+        color: #166534;
+      }
+      .error {
+        color: #b91c1c;
+      }
+      code {
+        background: #eef2ff;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+      @media (max-width: 900px) {
+        .grid,
+        .row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>RSA šifravimo ir dešifravimo sistema</h1>
+      <p class="small">
+        B lygmuo be kriptografijos bibliotekos. Naudojami ranka realizuoti
+        metodai: pirminių skaičių tikrinimas, Euklido algoritmas, išplėstinis
+        Euklido algoritmas, modulinis laipsniavimas, RSA raktų generavimas,
+        šifravimas, dešifravimas, išsaugojimas ir nuskaitymas iš failo.
+      </p>
+
+      <div class="grid">
+        <div class="card">
+          <h2>1. Pradiniai duomenys</h2>
+
+          <div class="row">
+            <div>
+              <label for="pInput">Pirminis skaičius p</label>
+              <input id="pInput" type="number" value="61" />
+            </div>
+            <div>
+              <label for="qInput">Pirminis skaičius q</label>
+              <input id="qInput" type="number" value="53" />
+            </div>
+          </div>
+
+          <label for="plainText">Pradinis tekstas</label>
+          <textarea id="plainText">Labas RSA</textarea>
+
+          <div class="buttons">
+            <button onclick="generateKeysAndShow()">
+              Skaičiuoti RSA parametrus
+            </button>
+            <button class="success" onclick="encryptText()">
+              Šifruoti tekstą
+            </button>
+            <button class="warning" onclick="decryptCurrentCipher()">
+              Dešifruoti tekstą
+            </button>
+            <button class="secondary" onclick="clearAllFields()">
+              Išvalyti
+            </button>
+          </div>
+
+          <h3 style="margin-top: 18px">RSA parametrai</h3>
+          <div class="output" id="paramsOutput">
+            Čia bus rodomi apskaičiuoti parametrai.
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Užšifruotas tekstas ir failai</h2>
+
+          <label for="cipherText">Užšifruotas tekstas</label>
+          <textarea
+            id="cipherText"
+            placeholder="Čia atsiras užšifruotas tekstas"
+          ></textarea>
+
+          <label for="decryptedText">Dešifruotas tekstas</label>
+          <textarea
+            id="decryptedText"
+            placeholder="Čia atsiras dešifruotas tekstas"
+          ></textarea>
+
+          <div class="buttons">
+            <button class="success" onclick="saveEncryptedToFile()">
+              Išsaugoti į failą
+            </button>
+            <label style="display: inline-block; margin: 0">
+              <input
+                id="fileInput"
+                type="file"
+                accept=".json,.txt"
+                style="display: none"
+                onchange="loadFromFile(event)"
+              />
+              <button
+                class="secondary"
+                type="button"
+                onclick="document.getElementById('fileInput').click()"
+              >
+                Nuskaityti failą
+              </button>
+            </label>
+          </div>
+
+          <h3 style="margin-top: 18px">Būsena</h3>
+          <div class="output" id="statusOutput">Programa paruošta darbui.</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px">
+        <h2>3. Kaip veikia ši programa</h2>
+        <div class="small">
+          <p>
+            <strong>1.</strong> Vartotojas įveda <code>p</code>,
+            <code>q</code> ir tekstą.
+          </p>
+          <p>
+            <strong>2.</strong> Skaičiuojama: <code>n = p × q</code>,
+            <code>Φ = (p - 1) × (q - 1)</code>.
+          </p>
+          <p>
+            <strong>3.</strong> Parenkama viešoji eksponentė <code>e</code>,
+            kuriai <code>gcd(e, Φ) = 1</code>.
+          </p>
+          <p>
+            <strong>4.</strong> Su išplėstiniu Euklido algoritmu randamas
+            privatus raktas <code>d</code>, kad <code>(d × e) mod Φ = 1</code>.
+          </p>
+          <p>
+            <strong>5.</strong> Kiekvienas simbolis paverčiamas į Unicode
+            skaičių ir šifruojamas formule <code>c = m<sup>e</sup> mod n</code>.
+          </p>
+          <p>
+            <strong>6.</strong> Dešifravimas vykdomas formule
+            <code>m = c<sup>d</sup> mod n</code>.
+          </p>
+          <p>
+            <strong>7.</strong> Užšifruotas tekstas ir viešasis raktas išsaugomi
+            JSON faile.
+          </p>
+          <p>
+            <strong>8.</strong> Nuskaitytas failas gali būti dešifruotas.
+            Programa taip pat parodo faktorizavimo žingsnį, kai iš
+            <code>n</code> surandami <code>p</code> ir <code>q</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function setStatus(message, isError = false) {
+        const el = document.getElementById("statusOutput");
+        el.innerHTML = `<span class="${isError ? "error" : "ok"}">${message}</span>`;
+      }
+
+      function gcd(a, b) {
+        a = BigInt(a);
+        b = BigInt(b);
+        while (b !== 0n) {
+          const temp = b;
+          b = a % b;
+          a = temp;
+        }
+        return a < 0n ? -a : a;
+      }
+
+      function extendedGcd(a, b) {
+        a = BigInt(a);
+        b = BigInt(b);
+        if (b === 0n) {
+          return { gcd: a, x: 1n, y: 0n };
+        }
+        const result = extendedGcd(b, a % b);
+        return {
+          gcd: result.gcd,
+          x: result.y,
+          y: result.x - (a / b) * result.y,
+        };
+      }
+
+      function modInverse(e, phi) {
+        const result = extendedGcd(e, phi);
+        if (result.gcd !== 1n) {
+          throw new Error(
+            "Modulinis inversas neegzistuoja, nes gcd(e, Φ) ≠ 1.",
+          );
+        }
+        return ((result.x % phi) + phi) % phi;
+      }
+
+      function modPow(base, exponent, modulus) {
+        base = BigInt(base) % BigInt(modulus);
+        exponent = BigInt(exponent);
+        modulus = BigInt(modulus);
+        let result = 1n;
+
+        while (exponent > 0n) {
+          if (exponent % 2n === 1n) {
+            result = (result * base) % modulus;
+          }
+          base = (base * base) % modulus;
+          exponent = exponent / 2n;
+        }
+        return result;
+      }
+
+      function isPrime(num) {
+        num = BigInt(num);
+        if (num < 2n) return false;
+        if (num === 2n) return true;
+        if (num % 2n === 0n) return false;
+        for (let i = 3n; i * i <= num; i += 2n) {
+          if (num % i === 0n) return false;
+        }
+        return true;
+      }
+
+      function chooseE(phi) {
+        const commonChoices = [65537n, 257n, 17n, 5n, 3n];
+        for (const candidate of commonChoices) {
+          if (candidate < phi && gcd(candidate, phi) === 1n) {
+            return candidate;
+          }
+        }
+        for (let e = 3n; e < phi; e += 2n) {
+          if (gcd(e, phi) === 1n) return e;
+        }
+        throw new Error("Nepavyko parinkti viešosios eksponentės e.");
+      }
+
+      function factorN(n) {
+        n = BigInt(n);
+        if (n % 2n === 0n) return { p: 2n, q: n / 2n };
+        for (let i = 3n; i * i <= n; i += 2n) {
+          if (n % i === 0n) {
+            return { p: i, q: n / i };
+          }
+        }
+        throw new Error("Nepavyko išskaidyti n į p ir q.");
+      }
+
+      function textToCodes(text) {
+        const codes = [];
+        for (const ch of text) {
+          codes.push(BigInt(ch.codePointAt(0)));
+        }
+        return codes;
+      }
+
+      function codesToText(codes) {
+        return codes.map((code) => String.fromCodePoint(Number(code))).join("");
+      }
+
+      function getInputs() {
+        const p = BigInt(document.getElementById("pInput").value);
+        const q = BigInt(document.getElementById("qInput").value);
+        const text = document.getElementById("plainText").value;
+        return { p, q, text };
+      }
+
+      function validateInputs(p, q, text) {
+        if (!isPrime(p) || !isPrime(q)) {
+          throw new Error("p ir q turi būti pirminiai skaičiai.");
+        }
+        if (p === q) {
+          throw new Error("p ir q negali būti vienodi.");
+        }
+        if (!text || text.length === 0) {
+          throw new Error("Įveskite pradinį tekstą.");
+        }
+      }
+
+      function buildKeyData(p, q, text = "") {
+        validateInputs(p, q, text || "x");
+        const n = p * q;
+        const phi = (p - 1n) * (q - 1n);
+        const e = chooseE(phi);
+        const d = modInverse(e, phi);
+        return { p, q, n, phi, e, d, text };
+      }
+
+      function generateKeysAndShow() {
+        try {
+          const { p, q, text } = getInputs();
+          validateInputs(p, q, text);
+
+          const { n, phi, e, d } = buildKeyData(p, q, text);
+          const paramsOutput = document.getElementById("paramsOutput");
+          paramsOutput.textContent =
+            `p = ${p}\n` +
+            `q = ${q}\n` +
+            `n = p × q = ${n}\n` +
+            `Φ = (p - 1) × (q - 1) = ${phi}\n` +
+            `Viešasis raktas: (n, e) = (${n}, ${e})\n` +
+            `Privatus raktas: (n, d) = (${n}, ${d})\n` +
+            `Patikra: (d × e) mod Φ = ${(d * e) % phi}`;
+
+          setStatus("RSA parametrai sėkmingai apskaičiuoti.");
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      function encryptText() {
+        try {
+          const { p, q, text } = getInputs();
+          const { n, phi, e, d } = buildKeyData(p, q, text);
+
+          const codes = textToCodes(text);
+          const tooLarge = codes.find((code) => code >= n);
+          if (tooLarge !== undefined) {
+            throw new Error(
+              `Kai kurie simboliai yra per dideli šiems p ir q. Reikia, kad kiekvieno simbolio kodas būtų mažesnis už n = ${n}. Pasirinkite didesnius pirminius skaičius.`,
+            );
+          }
+
+          const cipherCodes = codes.map((m) => modPow(m, e, n));
+          const cipherText = cipherCodes.map((x) => x.toString()).join(" ");
+
+          document.getElementById("cipherText").value = cipherText;
+          document.getElementById("decryptedText").value = "";
+          document.getElementById("paramsOutput").textContent =
+            `p = ${p}\n` +
+            `q = ${q}\n` +
+            `n = p × q = ${n}\n` +
+            `Φ = (p - 1) × (q - 1) = ${phi}\n` +
+            `Viešasis raktas: (n, e) = (${n}, ${e})\n` +
+            `Privatus raktas: (n, d) = (${n}, ${d})\n` +
+            `Užšifruotų blokų kiekis: ${cipherCodes.length}`;
+
+          setStatus("Tekstas sėkmingai užšifruotas.");
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      function decryptWithKnownKeys(cipherText, n, d) {
+        const cipherParts = cipherText.trim().split(/\s+/).filter(Boolean);
+        if (cipherParts.length === 0) {
+          throw new Error("Nėra užšifruoto teksto dešifravimui.");
+        }
+        const decryptedCodes = cipherParts.map((part) =>
+          modPow(BigInt(part), d, n),
+        );
+        return codesToText(decryptedCodes);
+      }
+
+      function decryptCurrentCipher() {
+        try {
+          const cipherText = document.getElementById("cipherText").value.trim();
+          if (!cipherText) {
+            throw new Error(
+              "Pirmiausia užšifruokite tekstą arba įkelkite failą.",
+            );
+          }
+
+          const { p, q } = getInputs();
+          const n = p * q;
+          const phi = (p - 1n) * (q - 1n);
+          const e = chooseE(phi);
+          const d = modInverse(e, phi);
+
+          const decrypted = decryptWithKnownKeys(cipherText, n, d);
+          document.getElementById("decryptedText").value = decrypted;
+          setStatus("Tekstas sėkmingai dešifruotas naudojant privatų raktą.");
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      function saveEncryptedToFile() {
+        try {
+          const { p, q, text } = getInputs();
+          const { n, phi, e, d } = buildKeyData(p, q, text);
+
+          const codes = textToCodes(text);
+          const tooLarge = codes.find((code) => code >= n);
+          if (tooLarge !== undefined) {
+            throw new Error(
+              `Kai kurie simboliai yra per dideli šiems p ir q. Reikia, kad kiekvieno simbolio kodas būtų mažesnis už n = ${n}.`,
+            );
+          }
+
+          const cipherCodes = codes.map((m) => modPow(m, e, n));
+          const data = {
+            algorithm: "RSA",
+            level: "B",
+            publicKey: {
+              n: n.toString(),
+              e: e.toString(),
+            },
+            encryptedText: cipherCodes.map((x) => x.toString()).join(" "),
+            info: {
+              phi: phi.toString(),
+              privateKeyD: d.toString(),
+              note: "Demonstracinis projektas mokymosi tikslams",
+            },
+          };
+
+          document.getElementById("cipherText").value = data.encryptedText;
+
+          const blob = new Blob([JSON.stringify(data, null, 2)], {
+            type: "application/json",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "rsa_duomenys.json";
+          a.click();
+          URL.revokeObjectURL(url);
+
+          setStatus(
+            "Užšifruotas tekstas ir viešasis raktas išsaugoti faile rsa_duomenys.json.",
+          );
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      function loadFromFile(event) {
+        try {
+          const file = event.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            try {
+              const content = e.target.result;
+              let parsed;
+
+              try {
+                parsed = JSON.parse(content);
+              } catch {
+                throw new Error("Failas turi būti JSON formato.");
+              }
+
+              if (
+                !parsed.publicKey ||
+                !parsed.publicKey.n ||
+                !parsed.publicKey.e ||
+                !parsed.encryptedText
+              ) {
+                throw new Error(
+                  "Faile trūksta RSA duomenų: publicKey arba encryptedText.",
+                );
+              }
+
+              const n = BigInt(parsed.publicKey.n);
+              const eKey = BigInt(parsed.publicKey.e);
+              const cipherText = parsed.encryptedText;
+
+              const factored = factorN(n);
+              const p = factored.p;
+              const q = factored.q;
+              const phi = (p - 1n) * (q - 1n);
+              const d = modInverse(eKey, phi);
+              const decrypted = decryptWithKnownKeys(cipherText, n, d);
+
+              document.getElementById("pInput").value = p.toString();
+              document.getElementById("qInput").value = q.toString();
+              document.getElementById("cipherText").value = cipherText;
+              document.getElementById("decryptedText").value = decrypted;
+              document.getElementById("paramsOutput").textContent =
+                `Nuskaitytas viešasis raktas: (n, e) = (${n}, ${eKey})\n` +
+                `Iš n rastos reikšmės: p = ${p}, q = ${q}\n` +
+                `Apskaičiuota Φ = ${phi}\n` +
+                `Rastas privatus raktas d = ${d}\n` +
+                `Pradinis tekstas atkurtas sėkmingai.`;
+
+              setStatus("Failas nuskaitytas ir tekstas sėkmingai dešifruotas.");
+            } catch (error) {
+              setStatus(error.message, true);
+            }
+          };
+
+          reader.readAsText(file);
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      function clearAllFields() {
+        document.getElementById("plainText").value = "";
+        document.getElementById("cipherText").value = "";
+        document.getElementById("decryptedText").value = "";
+        document.getElementById("paramsOutput").textContent =
+          "Čia bus rodomi apskaičiuoti parametrai.";
+        setStatus("Laukai išvalyti.");
+      }
+    </script>
+  </body>
+</html>
